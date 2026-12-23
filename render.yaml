@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: atlas-dnd
+    runtime: static
+    buildCommand: echo "Static files ready"
+    staticPublishPath: ./public
