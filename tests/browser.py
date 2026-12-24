@@ -1,9 +1,11 @@
 """Run with Python 3, playwright, and playwright install chromium."""
 import json
 from pathlib import Path
+import os
+from deployment import target
 from playwright.sync_api import sync_playwright
 
-URL = (Path(__file__).resolve().parents[1] / "public/index.html").as_uri()
+URL = target() if 'RENDER_URL' in os.environ else (Path(__file__).resolve().parents[1] / "public/index.html").as_uri()
 
 
 def export(page):
@@ -20,8 +22,8 @@ def run(browser, width, height):
     page = browser.new_page(viewport=dict(width=width, height=height), has_touch=width < 700)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.set_default_timeout(5000)
-    page.goto(URL)
+    page.set_default_timeout(15000)
+    page.goto(URL, timeout=90000)
     board = page.locator("#board")
     board.wait_for()
     assert page.locator("#items button").count() == 281

@@ -1,0 +1,47 @@
+name: Atlas checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      render_url:
+        description: 'Адрес текущей версии, например https://atlas-dnd.onrender.com'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and verify
+        run: |
+          npm ci
+          npm test
+      - name: Browser setup
+        run: |
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: Test Node or the deployed Render service
+        env:
+          RENDER_URL: ${{ inputs.render_url }}
+        run: |
+          set -eu
+          if [ -z "${RENDER_URL:-}" ]; then
+            PORT=10000 NODE_ENV=production node server.js &
+            pid=$!
+            trap 'kill "$pid" || true' EXIT
+          fi
+          python tests/deployment.py
+          python tests/browser.py
+          python tests/regression.py

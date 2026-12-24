@@ -134,7 +134,7 @@ function draw(){
  ctx.fillStyle='#353641';ctx.fillRect(0,0,W,H)
  let seed=42;const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
- let c=map.cells[x+','+y],X=x*u,Y=y*u
+ let c=map.cells[x+','+y]?.toLowerCase(),X=x*u,Y=y*u
  if(c){
  ctx.fillStyle=c;ctx.fillRect(X,Y,u+.6,u+.6)
  // Seed each cell separately so editing one tile never changes the rest.
@@ -175,11 +175,12 @@ function paint(x,y){
  for(let j=y;j<Math.min(map.height,y+radius);j++)for(let i=x;i<Math.min(map.width,x+radius);i++)map.cells[i+','+j]=color
 }
 function fill(x,y){
- const c=map.cells[x+','+y],stack=[[x,y]]
- if(c===color)return
+ // The reference accepts both cases of #RRGGBB. Preserve untouched JSON.
+ const c=map.cells[x+','+y]?.toLowerCase(),stack=[[x,y]]
+ if(c===color.toLowerCase())return
  while(stack.length){
  const [a,b]=stack.pop(),key=a+','+b
- if(a<0||b<0||a>=map.width||b>=map.height||map.cells[key]!==c)continue
+ if(a<0||b<0||a>=map.width||b>=map.height||map.cells[key]?.toLowerCase()!==c)continue
  map.cells[key]=color;stack.push([a+1,b],[a-1,b],[a,b+1],[a,b-1])
  }
 }
@@ -201,7 +202,7 @@ function at(x,y){
 }
 function cellAction({x,y,a,b}){
  const key=x+','+y,here=o=>o.x===x&&o.y===y,index=at(x,y)
- if(tool==='drop'){if(map.cells[key]){color=map.cells[key];choose('brush')}else hint('Клетка пустая');return}
+ if(tool==='drop'){if(map.cells[key]){color=map.cells[key].toLowerCase();choose('brush')}else hint('Клетка пустая');return}
  if(tool==='note'){
  const label=map.placeLabels.slice().reverse().find(here)
  dialog('Клетка '+key,[['name','Подпись',label?.name||'',80],['note','Заметка мастера',map.cellNotes[key]||'',2000]],v=>{

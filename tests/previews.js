@@ -24,6 +24,8 @@
       cellNotes:{'7,6':'Скрытая заметка'},
       hazards:['fire','lava','poison','snare','spikes','acid'].map((kind,x)=>({kind,x,y:6,triggered:x===3})),
       placeLabels:[{name:'Дом лодочника',x:6,y:4}]}
+    const tile=color=>render({width:3,height:3,cells:{'1,1':color}})
+    check(tile('#347b9a')===tile('#347B9A'),'mixed-case water texture')
     const first=render(demo(),0)
     const middle=render(board,1)
     check(middle===render({...board,objects:board.objects.slice().reverse()}),'overlay order')

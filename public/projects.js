@@ -5,12 +5,20 @@ window.atlasProjects=(()=>{
  const date=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
  try{
    const draft=JSON.parse(localStorage.atlasDraft||'null')
-   const saved=draft?._atlas
-   if(saved?.id&&typeof saved.id==='string'&&Number.isInteger(saved.version))
+   // app.js may have rejected a damaged draft, or another tab may have
+   // replaced it between scripts. Never link its ID to a different map.
+   const saved=draft?._atlas && JSON.stringify(validate(draft))===JSON.stringify(map)
+     ?draft._atlas:null
+   if(saved?.id&&typeof saved.id==='string'&&Number.isSafeInteger(saved.version)&&saved.version>0)
      link={id:saved.id,version:saved.version}
    dirty=saved?!!saved.dirty:!!draft
  }catch{}
- function draft(){return {...map,_atlas:{...link,dirty}}}
+ function draft(){
+   // A previous save can complete between pointerdown and pointerup.
+   // The live brush preview is still cancellable at that point.
+   const committed=drag?.mode==='brush'?JSON.parse(drag.old):map
+   return {...committed,_atlas:{...link,dirty}}
+ }
  function status(){
    $('draftStatus').textContent=link?(dirty?'Есть несохранённые изменения':'Проект открыт'):'Черновик'
    $('draftTitle').textContent=map.name||'Без названия'

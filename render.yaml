@@ -1,6 +1,11 @@
 services:
   - type: web
     name: atlas-dnd
-    runtime: static
-    buildCommand: echo "Static files ready"
-    staticPublishPath: ./public
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production

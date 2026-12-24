@@ -115,6 +115,16 @@
      && map.walls[0].x1===3,'center eraser preserves adjacent wall')
    tap(3.5,3.05)
    assert(map.walls.length===1 && map.walls[0].x1===4,'edge eraser cuts wall')
+   map=validate({width:4,height:1,cells:{'0,0':'#347b9a','1,0':'#347B9A','2,0':'#347b9a','3,0':'#FFFFEE'}})
+   fit();past=[];future=[]
+   click('drop');tap(1.5,.5)
+   assert($('options').querySelector('.chosen')?.title==='#347b9a','mixed-case palette match')
+   click('fill');tap(.5,.5)
+   assert(past.length===0&&map.cells['1,0']==='#347B9A','equivalent fill preserves original spelling')
+   input('custom','#ff8800');tap(.5,.5)
+   assert([0,1,2].every(x=>map.cells[x+',0']==='#ff8800')&&map.cells['3,0']==='#FFFFEE','fill across hex case')
+   click('undo')
+   assert(map.cells['1,0']==='#347B9A','undo retains imported case')
    console.error('PASS tools '+innerWidth)
  } catch(e) {
    console.error('FAIL tools '+e+' '+e.stack)

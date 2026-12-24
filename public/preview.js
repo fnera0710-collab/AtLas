@@ -33,7 +33,7 @@ function projectPreview(canvas,map){
   // Shared rounded edges avoid fine seams when the grid has fractional pitch.
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const X=px(x),Y=px(y),dx=px(x+1)-X,dy=px(y+1)-Y
-    const color=map.cells[x+','+y]
+    const color=map.cells[x+','+y]?.toLowerCase()
     if(color){
       rect(color,X,Y,dx,dy)
       if(u>=12){

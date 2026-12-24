@@ -82,7 +82,23 @@
  check(window.atlasReady,'editor startup')
  check((await projectDB.list()).length===0,'requires an isolated empty project database')
  await load(sample)
- await save(a,1)
+ // Start a stroke while the previous asynchronous save is in flight.
+ // Cancelling it must not leave preview pixels in the persistent draft.
+ const capture=board.setPointerCapture
+ try{
+   click('brush')
+   click('storeMap')
+   board.setPointerCapture=()=>{}
+   const r=board.getBoundingClientRect()
+   board.dispatchEvent(new PointerEvent('pointerdown',{pointerId:97,button:0,
+     clientX:r.left+unit/2,clientY:r.top+unit/2}))
+   check(map.cells['0,0'],'no live brush stroke')
+   await wait(()=>!$('storeMap').disabled,'save during brush')
+   board.dispatchEvent(new PointerEvent('pointercancel',{pointerId:97}))
+   check(!map.cells['0,0']&&!JSON.parse(localStorage.atlasDraft).cells['0,0'],'cancelled brush persisted')
+ }finally{board.setPointerCapture=capture}
+ await library()
+ await wait(()=>cards().length===1&&find(a),'initial save')
  const startTool=tool
  document.body.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,code:startTool==='pan'?'KeyB':'KeyH'}))
  check(tool===startTool,'library shortcut changed active tool')
