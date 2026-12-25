@@ -78,6 +78,8 @@
  }
  const a='Лагерь у реки', b='Северная башня', c='Роща', d='Озеро <em>А</em> & Б'
  const sample={name:a,width:10,height:8,cells:{'1,1':'#bbaacc'},cellNotes:{'0,0':'Ключ'},
+   mobs:[{x:1,y:2,hp:0,ac:11,name:'Пёс',book:'Лес',description:'Следопыт'}],
+   hazards:[{x:1,y:2,kind:'custom',name:'Омут',description:'Затягивает',triggers:[{event:'exit'}],triggered:true}],
    objects:[{kind:'chest',x:2,y:2,storage:true,items:[{name:'Гранат',quantity:4}]}]}
  check(window.atlasReady,'editor startup')
  check((await projectDB.list()).length===0,'requires an isolated empty project database')
@@ -141,6 +143,7 @@
  await dismiss('cancelProject')
  check(cards().length===2&&find(a),'cancel delete removed project')
  await open(find(a),a)
+ check(map.mobs[0].hp===0&&map.mobs[0].book==='Лес'&&map.hazards[0].description==='Затягивает'&&map.hazards[0].triggered&&map.hazards[0].triggers[0].event==='exit','copy lost encounters')
  check(map.cellNotes['0,0']==='Ключ'&&map.objects[0].items[0].quantity===4,'copy lost notes or inventory')
  check(map.cells['1,1']==='#bbaacc','copy lost tile')
  click('rename')

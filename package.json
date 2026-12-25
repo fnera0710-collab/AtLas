@@ -1,12 +1,12 @@
 {
   "name": "atlas-dnd",
-  "version": "1.1.2",
+  "version": "1.3.1",
   "private": true,
   "engines": {"node": "24.x"},
   "scripts": {
     "start": "node server.js",
     "build": "node --check server.js && node tests/server.cjs",
-    "test": "npm run build && node tests/model.cjs && node tests/format.cjs && node tests/inventory.cjs && node tests/demo.cjs"
+    "test": "npm run build && node tests/model.cjs && node tests/format.cjs && node tests/inventory.cjs && node tests/demo.cjs && node tests/encounter-model.cjs"
   },
   "dependencies": { "@atlas/static": "file:packages/atlas-static" }
 }

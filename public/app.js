@@ -9,13 +9,13 @@ const icons={
  eraser:'M3 14L14 3L21 10L10 21H9Z M7 10L14 17M9 21H22',drop:'M4 20L5 15L16 4Q21 0 20 7L9 18Z M11 6L18 13',
  wall:'M2 5H22V19H2ZM2 12H22M12 5V12M7 12V19M17 12V19',
  object:'M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22',
- hazard:'M12 3L22 21H2ZM12 10V14M12 17V17.5',note:'M4 8V4H20V8M12 4V20M8 20H16',
+ mob:'M4 10L2 3L9 6H15L22 3L20 10V16L15 21H9L4 16ZM8 12L10 13M16 12L14 13M10 17H14',hazard:'M12 3L22 21H2ZM12 10V14M12 17V17.5',note:'M4 8V4H20V8M12 4V20M8 20H16',
  ruler:'M2 16L16 2L22 8L8 22ZM6 12L9 15M10 8L13 11M14 4L17 7',
  pan:'M12 2V22M2 12H22M8 6L12 2L16 6M8 18L12 22L16 18M6 8L2 12L6 16M18 8L22 12L18 16'
 }
 function icon(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'}
 document.querySelectorAll('[data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon)))
-const names={select:'Свойства объекта',brush:'Кисть',fill:'Заливка',eraser:'Ластик',drop:'Пипетка',object:'Объекты',wall:'Стены и рельеф',hazard:'Опасность',note:'Подпись и заметка',ruler:'Линейка',pan:'Перемещение'}
+const names={select:'Свойства объекта',brush:'Кисть',fill:'Заливка',eraser:'Ластик',drop:'Пипетка',object:'Объекты',wall:'Стены и рельеф',mob:'Мобы',hazard:'Опасность',note:'Подпись и заметка',ruler:'Линейка',pan:'Перемещение'}
 let map=demo(),past=[],future=[],tool='brush',color='#71964d',radius=1,item=catalog.find(i=>i.kind==='tree'),variant=0,rotation=0,layer='walls',hazard='fire',grid=true,zoom=1,unit,dx=0,dy=0,drag=null,hover=null,timer
 try{const s=localStorage.atlasDraft;if(s)map=validate(JSON.parse(s))}catch{}
 function hint(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3400)}
@@ -23,13 +23,16 @@ let revision=0,loadRequest=0
 function save(){
  revision++
  window.atlasProjects?.changed()
- try{localStorage.atlasDraft=JSON.stringify(window.atlasProjects?.draft() || map)}catch{hint('Черновик не сохранён. Скачайте JSON')}
+ try{localStorage.atlasDraft=JSON.stringify(window.atlasProjects?.draft() || map)}catch{hint('Черновик не сохранён. Скачайте JSON');return false}
+ return true
 }
 function change(fn){
  const before=JSON.stringify(map)
  try{fn();map=validate(map)}catch(e){map=JSON.parse(before);hint(e.message);draw();return}
- if(JSON.stringify(map)!==before){past.push(before);if(past.length>40)past.shift();future=[];save()}
+ let saved=true
+ if(JSON.stringify(map)!==before){past.push(before);if(past.length>40)past.shift();future=[];saved=save()}
  draw()
+ return saved
 }
 function historyStep(a,b){
  if(!a.length||drag)return
@@ -52,7 +55,7 @@ function choose(k,open=true){
  $('items').querySelector('.active')?.classList.remove('active')
  if(k==='object')$('items').querySelector('[data-kind="'+item.kind+'"]')?.classList.add('active')
  document.querySelector('aside').classList.toggle('show',open&&k==='object')
- const bar=$('options');bar.innerHTML='<b>'+names[k]+'</b><i></i>'
+ const bar=$('options');bar.scrollLeft=0;bar.innerHTML='<b>'+names[k]+'</b><i></i>'
  const add=html=>bar.insertAdjacentHTML('beforeend',html)
  if(['brush','fill'].includes(k)){
  for(let c of palette)add('<button title="'+c+'" class="dot '+(color===c?'chosen':'')+'" style="background:'+c+'"></button>')
@@ -67,11 +70,13 @@ function choose(k,open=true){
  add('<b>'+item.name+'</b><button id="rotate">↻ '+rotation*90+'°</button><select id="variant">'+item.variants.map(v=>'<option>'+v+'</option>').join('')+'</select>')
  $('rotate').onclick=()=>{rotation=(rotation+1)%4;choose(k,false)}
  $('variant').selectedIndex=variant;$('variant').onchange=e=>setLook(e.target.selectedIndex)
+ }else if(k==='mob'){encounters.bar(true,add)
  }else if(k==='wall'||k==='hazard'){
  let dict=k==='wall'?{walls:'Стена по грани',thickWalls:'Непроходимая клетка',difficultTerrain:'Сложный рельеф'}:{fire:'Огонь',lava:'Лава',acid:'Кислота',poison:'Яд',snare:'Капкан',spikes:'Шипы'}
  add('<select id="mode">'+Object.entries(dict).map(([a,b])=>'<option value="'+a+'">'+b+'</option>').join('')+'</select>')
  $('mode').value=k==='wall'?layer:hazard;$('mode').onchange=e=>k==='wall'?layer=e.target.value:hazard=e.target.value
- if(k==='hazard')add('<label><input type="checkbox" id="triggered"> Сработала</label>')
+ if(k==='hazard')encounters.bar(false,add)
+ if(k==='hazard')add('<label><input type="checkbox" id="triggered"> Сработала</label><span>Свойства (V) · описание и триггеры</span>')
  }else add(({ruler:'Протяните между клетками',select:'Нажмите на объект для изменения',pan:'Перетаскивайте карту',drop:'Выберите цвет на карте',note:'Выберите клетку',eraser:'Удаляет верхний элемент клетки'})[k])
  board.style.cursor=k==='pan'?'grab':'crosshair';draw()
 }
@@ -123,7 +128,8 @@ function sprite(o){
  drawObject(ctx,o,s.w*unit,s.h*unit);ctx.restore()
 }
 function draw(){
- $('game').hidden=!map.objects.some(o=>o.items?.length)
+ board.title=''
+ $('game').hidden=!map.mobs&&!map.hazards.some(h=>h.kind==='custom'||h.description||h.triggers)&&!map.objects.some(o=>o.items?.length)
  $('undo').disabled=!past.length;$('redo').disabled=!future.length;$('titleText').textContent=map.name
  const {width:w,height:h}=map
  $('dims').textContent=w+' × '+h+' кл.';$('fit').textContent=Math.round(zoom*100)+'%'
@@ -155,9 +161,22 @@ function draw(){
  function tag(x,y,t,bg){ctx.font='bold '+Math.min(16,u*.48)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';let a=Math.min(W/2,ctx.measureText(t).width/2+3),X=Math.min(W-a,Math.max(a,u*(x+.5))),Y=u*(y+.5);ctx.fillStyle=bg;ctx.fillRect(X-a,Y-u*.32,a*2,u*.64);ctx.fillStyle='white';ctx.fillText(t,X,Y,Math.max(1,W-6))}
  for(let {x,y} of map.thickWalls)tag(x,y,'■','#111122')
  for(let {x,y} of map.difficultTerrain)tag(x,y,'×2','#64451c')
- for(let {x,y,kind,triggered} of map.hazards)tag(x,y,({fire:'Ог',lava:'Л',acid:'К',poison:'Я',snare:'Кп',spikes:'Ш'})[kind],triggered?'#626272':'#b53727')
- for(let {x,y,name} of map.placeLabels)tag(x,y,name,'#181724dd')
+ const occupiedTokens=new Set((map.mobs||[]).map(o=>o.y*w+o.x))
+ const labelled=new Set(map.placeLabels.map(o=>o.y*w+o.x))
+ for(let {x,y,kind,triggered} of map.hazards){
+   if(occupiedTokens.has(y*w+x)||labelled.has(y*w+x))continue
+   const marker=Math.min(52,u*.78),X=(x+.5)*u,Y=(y+.5)*u
+   ctx.fillStyle=triggered?'#626272':'#b53727'
+   ctx.fillRect(X-marker/2,Y-marker/2,marker,marker)
+   if(marker>=11){
+     ctx.font='bold '+Math.floor(marker*.55)+'px sans-serif'
+     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='white'
+     ctx.fillText(({custom:'!',fire:'Ог',lava:'Л',acid:'К',poison:'Я',snare:'Кп',spikes:'Ш'})[kind],X,Y,marker-2)
+   }
+ }
+ for(let {x,y,name} of map.placeLabels)if(!occupiedTokens.has(y*w+x))tag(x,y,name,'#181724dd')
  for(let key in map.cellNotes){let [x,y]=key.split(',');ctx.fillStyle='#ffcb57';ctx.fillRect(x*u,y*u,u*.25,u*.25)}
+ encounters.paint(ctx,map,u)
  if(hover){
  let {x,y}=hover
  if(tool==='object'){ctx.globalAlpha=.65;sprite({x,y,kind:item.kind,rotation,variant});ctx.globalAlpha=1}
@@ -200,7 +219,7 @@ function at(x,y){
  }
  return -1
 }
-function cellAction({x,y,a,b}){
+function cellAction({x,y,a,b},objectOnly=false){
  const key=x+','+y,here=o=>o.x===x&&o.y===y,index=at(x,y)
  if(tool==='drop'){if(map.cells[key]){color=map.cells[key].toLowerCase();choose('brush')}else hint('Клетка пустая');return}
  if(tool==='note'){
@@ -213,14 +232,15 @@ function cellAction({x,y,a,b}){
  if(v.note)map.cellNotes[key]=v.note;else delete map.cellNotes[key]
  });return
  }
- if(tool==='select'){
+ if(!objectOnly&&encounters.click(x,y,here))return
+ if(tool==='select'||objectOnly){
  let o=map.objects[index];if(!o)return hint('В этой клетке нет объекта')
  dialog(modelKinds.get(o.kind).name,[['x','X',o.x],['y','Y',o.y],['rotation','Поворот (0–3)',o.rotation],['variant','Вариант (0–2)',o.variant],['blocked','Блокирует проход',!!o.blocked],['storage','Хранилище',!!o.storage],['description','Описание',o.description||'',12000]],v=>Object.assign(map.objects[index],v),o);return
  }
  change(()=>{
  if(tool==='fill')fill(x,y)
  if(tool==='object'){map.objects.push({kind:item.kind,x,y,rotation,variant});stabilizeIds(map.objects)}
- if(tool==='hazard'){map.hazards=map.hazards.filter(o=>!here(o));map.hazards.push({x,y,kind:hazard,triggered:$('triggered').checked})}
+ if(tool==='hazard'){map.hazards=map.hazards.filter(o=>!here(o));map.hazards.push({...encounters.trap(),x,y,kind:hazard,triggered:$('triggered').checked})}
  if(tool==='wall'&&layer!=='walls'){let i=map[layer].findIndex(here);if(i<0)map[layer].push({x,y});else map[layer].splice(i,1)}
  if(tool==='wall'&&layer==='walls'||tool==='eraser'){
  const vertical=Math.abs(a-Math.round(a))<Math.abs(b-Math.round(b))
@@ -262,6 +282,8 @@ board.onpointermove=e=>{
  }
  if(hover?.x===p.x&&hover?.y===p.y)return
  hover=p;draw()
+ const here=o=>o.x===p.x&&o.y===p.y
+ board.title=[map.mobs?.find(here),map.hazards.find(here)].filter(Boolean).map(encounters.summary).join('\n')
 }
 // Commit a stroke before a second touch activates another control. Cancellations
 // restore its starting state without consuming an undo or dropping redo.
@@ -331,7 +353,7 @@ $('file').onchange=async e=>{
    if(f.size>2000000)throw Error('Файл больше 2 000 000 байт')
    const bytes=await f.arrayBuffer()
    if(request!==loadRequest)return
-   if(drag||revision!==startRevision||$('modal').open||$('library').open)
+   if(drag||revision!==startRevision||document.querySelector('dialog[open]'))
      throw Error('Редактирование продолжается. Завершите правки и откройте файл ещё раз.')
    let text
    try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
@@ -351,13 +373,13 @@ function scale(n){if(drag)return;hover=null;zoom=Math.max(.5,Math.min(8,zoom*n))
 $('minus').onclick=()=>scale(.8);$('plus').onclick=()=>scale(1.25)
 stage.onwheel=e=>{e.preventDefault();if(e.deltaY)scale(e.deltaY>0?.8:1.25)}
 document.onkeydown=e=>{
- if($('library').open||$('projectDialog').open)return
+ if(document.querySelector('dialog[open]'))return
  if(drag){
    if(e.code==='Escape')finishGesture(false)
    if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY','KeyS'].includes(e.code))e.preventDefault()
    return
  }
- if($('modal').open||e.target.matches?.('input,textarea,select'))return
+ if(e.target.matches?.('input,textarea,select'))return
  let k=e.code
  if(e.ctrlKey||e.metaKey){if(['KeyZ','KeyY','KeyS'].includes(k)){e.preventDefault();$(k==='KeyS'?'download':k==='KeyY'||e.shiftKey?'redo':'undo').click()}return}
  if(k==='KeyR'&&tool==='object')$('rotate').click()

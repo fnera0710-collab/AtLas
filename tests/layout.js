@@ -32,7 +32,7 @@
    check($('items').clientHeight>=92,'catalog too short')
    noOverflow('#items')
    item=catalog.reduce((a,b)=>a.name.length>b.name.length?a:b)
-   for(const k of ['object','wall','hazard','brush','fill']){
+   for(const k of ['object','wall','hazard','mob','brush','fill']){
      choose(k,false)
      const bar=$('options')
      for(const el of bar.querySelectorAll('button,input,select')){

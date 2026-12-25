@@ -92,8 +92,10 @@ function projectPreview(canvas,map){
   }
   for(const o of map.thickWalls)mark(o,'#111122','■')
   for(const o of map.difficultTerrain)mark(o,'#795327','×2')
-  const hazards={fire:'Ог',lava:'Л',acid:'К',poison:'Я',snare:'Кп',spikes:'Ш'}
-  for(const o of map.hazards)mark(o,o.triggered?'#626272':'#bc3830',hazards[o.kind])
+  const hazards={custom:'!',fire:'Ог',lava:'Л',acid:'К',poison:'Я',snare:'Кп',spikes:'Ш'}
+  const occupiedTokens=new Set((map.mobs||[]).map(o=>o.y*w+o.x))
+  const labelled=new Set(map.placeLabels.map(o=>o.y*w+o.x))
+  for(const o of map.hazards)if(!occupiedTokens.has(o.y*w+o.x)&&!labelled.has(o.y*w+o.x))mark(o,o.triggered?'#626272':'#b53727',hazards[o.kind])
   for(const key in map.cellNotes){
     const [x,y]=key.split(',').map(Number)
     const n=Math.min(24,Math.max(2,px(.25)))
@@ -104,6 +106,7 @@ function projectPreview(canvas,map){
   const font=Math.min(20,Math.max(14,px(.52))),boxH=font+8,labels=[]
   p.font='bold '+font+'px sans-serif'
   for(const {x,y,name} of map.placeLabels){
+    if(occupiedTokens.has(y*w+x))continue
     const X=px(x+.5),Y=px(y+.5)
     const limit=Math.min(W,250)
     let title=name
@@ -127,5 +130,6 @@ function projectPreview(canvas,map){
     p.fillStyle='#fff'
     p.fillText(title,(a+end)/2,b+boxH/2)
   }
+  if(typeof encounters!=='undefined')encounters.paint(p,map,u)
   p.restore()
 }

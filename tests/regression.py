@@ -9,11 +9,11 @@ url = target() if 'RENDER_URL' in os.environ else (root.parent/'public/index.htm
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     for width in (390, 1280):
-        for test in ('qt', 'files', 'storage', 'tools', 'interface', 'sprites', 'state', 'layout', 'projects', 'projectdb', 'previews', 'reload', 'projectreload'):
+        for test in ('triggers', 'trap-cycle', 'encounters', 'encounter-files', 'books', 'books-recovery', 'tokens', 'qt', 'files', 'storage', 'tools', 'interface', 'sprites', 'state', 'layout', 'projects', 'projectdb', 'previews', 'encounter-reload', 'reload', 'projectreload'):
             page = browser.new_page(viewport={'width': width, 'height': 800})
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
-            reload_test = test in ('reload','projectreload')
+            reload_test = test in ('encounter-reload','reload','projectreload')
             if not reload_test:
                 page.goto(url,timeout=90000)
             with page.expect_console_message(predicate=lambda msg: msg.text.startswith(('PASS', 'FAIL'))) as event:

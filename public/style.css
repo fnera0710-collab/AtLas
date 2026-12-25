@@ -108,3 +108,39 @@ dialog.properties{scroll-padding-bottom:76px}
 @media(max-width:905px){header strong,header i{display:none}}
 @media(max-width:590px){header{gap:3px;padding:0 4px}header button{padding:7px}#download{padding:8px}#game{font-size:11px}#projectSort{font-size:12px}.draftLine{padding:12px}.draftLine>div{flex-basis:100%}.draftLine button,#saveFromLibrary{font-size:12px;padding:10px}.libTop button{font-size:13px}}
 @media(max-width:424px){header button{padding:5px}#rename svg,#download svg{display:none}#game{width:39px;padding:1px}#projectList .cardButtons button{font-size:12px}#rename{padding:3px}#projectQuery,#projectSort{padding:9px 5px}}
+#encounter{width:min(430px,95vw);max-height:93vh;overflow:auto}
+#encounter .row{flex-wrap:wrap}
+#encounter [role=alert]{color:#ffb094;overflow-wrap:anywhere}
+#encounter input:not([type=checkbox]),#encounter textarea{width:100%;display:block;margin-top:5px}
+#encounter .encFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#encounter label{display:block;margin:0}
+#encounter textarea{height:98px}
+#options #creature,#options #mode{max-width:170px}
+#encounter .cellLinks{border-top:1px solid var(--line);margin-top:12px;padding-top:8px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:13px;color:#b7b5c7}
+#encounter .cellLinks button{color:var(--accent)}
+#encounter .row{gap:5px}
+#encounter .row button:not(.primary){background:#30313e}
+#encounter form,#encounter input,#encounter .encFields label{min-width:0}
+#encounter [role=alert]:empty{margin:12px 0}
+#encounter h2{overflow-wrap:anywhere}
+@media(max-width:500px),(max-height:540px){
+ #encounter{padding:12px;font-size:14px}
+ #encounter h2{font-size:18px;margin:0 0 12px}
+ #encounter .row button{padding:9px}
+ #encounter .row{position:sticky;bottom:-12px;background:#20212b;padding:7px 0}
+ #encounter{scroll-padding-bottom:100px}
+}
+.trapRules{margin:12px 0;background:#191a24;padding:12px;border-radius:10px}
+.trapRules small{display:block;color:#bdbccd;margin:5px 0 10px;line-height:1.45}
+.trapRules>div>div{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:4px;margin-bottom:8px}
+#encounter .trapRules textarea[hidden]{display:none}
+.trapRules textarea{grid-column:1/-1}
+.trapRules>button{display:inline-flex;color:var(--accent);background:#302941;margin:3px 5px 0 0;font-size:13px}
+#encounter form .row{position:sticky;bottom:-24px;background:#20212b;padding:9px 0}
+#encounter{scroll-padding-bottom:108px}
+@media(max-width:500px),(max-height:540px){#encounter form .row{bottom:-12px}}
+#encounter .trapRules textarea{margin:0;min-height:60px;height:68px;resize:vertical}
+#encounter .trapRules select{min-width:0;width:100%}
+#encounter .trapRules>div button{font-size:20px;padding:4px}
+#encounter .trapRules>div button:hover{background:#53323f;color:#ffb5ac}
+#toast{overflow-wrap:anywhere;max-width:92vw}

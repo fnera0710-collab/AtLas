@@ -357,12 +357,46 @@ function validate(raw) {
     map[field]=[...unique.values()];
   }
   map.placeLabels=list('placeLabels',200).map(p=>({...point(p),name:string(p.name,80,'Подпись',true)}));
+  function details(p,cell,mob){
+    cell.name=string(p.name,80,'Имя',true).trim();
+    if(p.description!==undefined&&p.description!=='')cell.description=string(p.description,4000,'Описание');
+    if(mob){
+      cell.hp=integer(p.hp,0,99999,'ОЗ');
+      cell.ac=integer(p.ac,0,99,'КД');
+      if(p.book!==undefined)cell.book=string(p.book,60,'Бестиарий',true).trim();
+    }
+    return cell;
+  }
+  const positions=new Set();
+  const mobs=list('mobs').map(p=>{
+    const cell=point(p),key=cell.y*width+cell.x;
+    check(!positions.has(key),'Здесь уже есть моб');
+    positions.add(key);
+    return details(p,cell,true);
+  });
+  if(mobs.length)map.mobs=mobs;
   const hazards=new Set();
   map.hazards=list('hazards').map(p=>{
     const cell=point(p), key=cell.y*width+cell.x;
     check(!hazards.has(key),'Только одна опасность на клетку');
     hazards.add(key);
-    check(['spikes','snare','fire','poison','acid','lava'].includes(p.kind),'Неизвестная опасность');
+    if(p.kind==='custom')details(p,cell,false);
+    else check(['spikes','snare','fire','poison','acid','lava'].includes(p.kind),'Неизвестная опасность');
+    if(p.kind!=='custom'&&p.description!==undefined&&p.description!=='')
+      cell.description=string(p.description,4000,'Описание ловушки');
+    if(p.triggers!==undefined){
+      check(Array.isArray(p.triggers)&&p.triggers.length<=12,'Допустимо до 12 триггеров');
+      if(p.triggers.length)cell.triggers=p.triggers.map(t=>{
+        record(t,'Триггер');
+        check(['enter','exit','manual'].includes(t.event),'Неизвестный триггер');
+        // Dropping a supplied condition would turn a conditional rule into an unconditional one.
+        check(t.event==='manual'||t.condition===undefined||t.condition==='',
+          'Для события с условием выберите ручной триггер');
+        return t.event==='manual'
+          ? {event:t.event,condition:string(t.condition,300,'Условие',true).trim()}
+          : {event:t.event};
+      });
+    }
     cell.kind=p.kind;
     if (p.triggered!==undefined) cell.triggered=flag(p.triggered,'Сработала');
     return cell;
@@ -424,6 +458,8 @@ function formatMap(source, game=false) {
   const ordered={name,width,height,checkerboard,cells,walls,objects,thickWalls,
                  difficultTerrain,hazards,cellNotes,placeLabels};
 
+  if(game)ordered.hazards=hazards.filter(o=>o.kind!=='custom').map(({description,triggers,...h})=>h);
+  else if(map.mobs)ordered.mobs=map.mobs;
   function block(open,lines,close) {
     return lines.length ? open+'\n    '+lines.join(',\n    ')+'\n  '+close : open+close;
   }
@@ -434,7 +470,7 @@ function formatMap(source, game=false) {
       for(let i=0;i<entries.length;i+=3)rows.push(entries.slice(i,i+3).join(', '));
       return block('{',rows,'}');
     }
-    if(key==='walls'||key==='objects')return block('[',value.map(o=>json(o)),']');
+    if(key==='mobs'||(key==='hazards'&&value.some(h=>h.kind==='custom'||h.description||h.triggers))||key==='walls'||key==='objects')return block('[',value.map(o=>json(o)),']');
     return json(value);
   }
   const lines=Object.entries(ordered).map(([k,v])=>'  '+json(k)+': '+field(k,v));

@@ -18,7 +18,7 @@ def check(host):
     body=urlopen(host+'/').read()
     assert body==(public/'index.html').read_bytes()
     assets=re.findall(r'(?:src|href)="([^":]+)"',body.decode())
-    assert len(assets)==10,assets
+    assert len(assets)==11,assets
     def load(name):
         path=urlsplit(name).path
         with urlopen(host+'/'+name,timeout=10) as resp:
