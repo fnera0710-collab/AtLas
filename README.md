@@ -32,7 +32,7 @@
 
 ## Публикация на Render из GitHub
 
-1. Распакуйте архив и отправьте содержимое в GitHub. В корне репозитория должны лежать package.json, package-lock.json, server.js, render.yaml и папки packages, public, tests. Папку node_modules добавлять не нужно.
+1. Распакуйте архив и отправьте содержимое в GitHub вместе со скрытой папкой .github. В корне репозитория должны лежать package.json, package-lock.json, server.js, render.yaml и папки packages, public, tests. Папку node_modules добавлять не нужно.
 2. В Render создайте Blueprint и подключите этот репозиторий. Проверьте конфигурацию и примените её. В файле выбран бесплатный план.
 3. Для ручного подключения выбирайте Web Service, среду Node и корень репозитория. Build Command — `npm ci && npm run build`. Start Command — `npm start`. Health Check Path — `/healthz`. Если файлы лежат в подкаталоге, укажите его в Root Directory.
 4. Проверьте /healthz на выданном адресе, ожидается {"ok":true}. На главной странице должен открыться редактор.
@@ -57,7 +57,7 @@
 public/model.js содержит каталог и проверку данных, public/art.js отвечает за спрайты, public/demo.js создаёт пример, public/app.js управляет холстом, историей и файлами. После изменения таблицы обновите каталог и повторите проверки.
 
 - `node tests/model.cjs` проверяет формат.
-- `python -m pip install playwright`, `python -m playwright install chromium`, `python tests/browser.py` запускают проверку интерфейса и загрузок.
+- `python -m pip install playwright==1.55.0`, `python -m playwright install --only-shell chromium`, `python tests/browser.py` запускают проверку интерфейса и загрузок.
 - `node tests/demo.cjs` сверяет таблицу, проверяет демо и размещение объектов относительно реки.
 - tests/qt.js — дополнительный сценарий для исполнения в браузере на открытой странице редактора в отдельном тестовом профиле. Он меняет черновик и перехватывает скачивание до записи на диск.
 

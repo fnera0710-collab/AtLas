@@ -5,44 +5,81 @@ on:
   workflow_dispatch:
     inputs:
       render_url:
-        description: 'Адрес текущей версии, например https://atlas-dnd.onrender.com'
-        required: true
+        description: 'Адрес вашего сайта https://имя-сервиса.onrender.com (пусто — локальный Node)'
+        required: false
         type: string
 permissions:
   contents: read
 jobs:
   editor:
-    # Playwright 1.55 cannot install Chromium on Ubuntu 26.04.
+    # Playwright 1.55 does not support the Ubuntu 26.04 installer.
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 35
+    env:
+      PYTHONUNBUFFERED: '1'
+      PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: '120000'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: 24
-      - uses: actions/setup-python@v5
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Install and verify
+      - name: Install and verify Node service
         run: |
           npm ci
           npm test
-      - name: Browser setup
+      - name: Install Playwright for Python
         run: |
-          python -m pip install playwright==1.55.0
-          python -m playwright install --with-deps chromium
-      - name: Test Node or the deployed Render service
+          python -m pip install --disable-pip-version-check playwright==1.55.0
+          python -m playwright --version
+      - name: Install Chromium Headless Shell and Linux dependencies
+        timeout-minutes: 8
+        run: |
+          cat /etc/os-release
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Configure fonts for Russian text
+        run: |
+          set -eu
+          dir="$(mktemp -d)"
+          mkdir "$dir/fonts" "$dir/cache"
+          for style in Regular Bold Italic; do
+            font="$(fc-match -f '%{file}' "Liberation Sans:style=$style:lang=ru")"
+            test -s "$font"
+            cp "$font" "$dir/fonts/"
+          done
+          printf '<fontconfig><dir>%s/fonts</dir><cachedir>%s/cache</cachedir></fontconfig>' "$dir" "$dir" > "$dir/fonts.conf"
+          echo "FONTCONFIG_FILE=$dir/fonts.conf" >> "$GITHUB_ENV"
+      - name: Verify Chromium launch, canvas and Russian input
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(headless=True)
+              print("Chromium", browser.version)
+              page = browser.new_page()
+              page.set_content("<canvas></canvas><input>")
+              assert page.evaluate("document.querySelector('canvas').getContext('2d').measureText('Карта').width > 0")
+              page.fill("input", "Карта")
+              assert page.input_value("input") == "Карта"
+              browser.close()
+          PY
+      - name: Check deployment, downloads and regression scenarios
         env:
           RENDER_URL: ${{ inputs.render_url }}
         run: |
-          set -eu
-          if [ -z "${RENDER_URL:-}" ]; then
+          set -euo pipefail
+          if [[ -z "${RENDER_URL:-}" ]]; then
             PORT=10000 NODE_ENV=production node server.js &
             pid=$!
-            trap 'kill "$pid" || true' EXIT
+            trap 'kill "$pid" 2>/dev/null || true' EXIT
+            python tests/deployment.py
+          else
+            python tests/deployment.py --wait-seconds 600
           fi
-          python tests/deployment.py
           python tests/browser.py
           python tests/regression.py

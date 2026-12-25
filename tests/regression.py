@@ -11,18 +11,20 @@ with sync_playwright() as pw:
     for width in (390, 1280):
         for test in ('triggers', 'trap-cycle', 'encounters', 'encounter-files', 'books', 'books-recovery', 'tokens', 'qt', 'files', 'storage', 'tools', 'interface', 'sprites', 'state', 'layout', 'projects', 'projectdb', 'previews', 'encounter-reload', 'reload', 'projectreload'):
             page = browser.new_page(viewport={'width': width, 'height': 800})
+            print(f'Running {test} at {width}px', flush=True)
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             reload_test = test in ('encounter-reload','reload','projectreload')
-            if not reload_test:
-                page.goto(url,timeout=90000)
-            with page.expect_console_message(predicate=lambda msg: msg.text.startswith(('PASS', 'FAIL'))) as event:
+            with page.expect_console_message(timeout=120000, predicate=lambda msg: msg.text.startswith(('PASS', 'FAIL'))) as event:
                 script=(root / (test + '.js')).read_text(encoding='utf8')
                 if reload_test:
                     page.add_init_script("window.addEventListener('load',()=>{\n"+script+"\n},{once:true})")
                     page.goto(url,timeout=90000,wait_until='commit')
                 else:
-                    page.add_script_tag(content=script)
+                    page.goto(url,timeout=90000)
+                    assert page.evaluate("window.atlasReady === true"), (test, url)
+                    # Execute in the main world without adding a script DOM node.
+                    page.evaluate("() => {\n" + script + "\n}")
             result = event.value.text
             assert not errors and result.startswith('PASS'), (test, result, errors)
             print(result)
