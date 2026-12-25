@@ -18,14 +18,20 @@ def export(page, selector="#download"):
     return json.loads(raw.decode("utf-8"))
 
 
-def run(browser, width, height):
+def editor_page(browser, width, height):
     page = browser.new_page(viewport=dict(width=width, height=height), has_touch=width < 700)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.set_default_timeout(15000)
     page.goto(URL, timeout=90000)
+    page.wait_for_function("window.atlasReady === true")
+    page.locator("#board").wait_for()
+    return page, errors
+
+
+def run(browser, width, height):
+    page, errors = editor_page(browser, width, height)
     board = page.locator("#board")
-    board.wait_for()
     assert page.locator("#items button").count() == 281
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert page.locator("#stage").bounding_box()["height"] > height / 2
@@ -66,7 +72,13 @@ def run(browser, width, height):
     assert export(page) == painted
     page.reload(timeout=90000)
     assert export(page) == painted
-    # Check real downloads and file input, including the game-compatible projection.
+    assert not errors, errors
+    page.close()
+
+    # Chromium can drop the 11th rapid download in a tab, even across reloads.
+    # Keep all eight base exports and all three extended exports in separate
+    # contexts. The last reload stays in the same context as its import.
+    page, errors = editor_page(browser, width, height)
     trap = dict(x=0, y=0, kind="snare", description="Петля", triggered=False,
                 triggers=[dict(event="manual", condition="Открыли дверь")])
     custom = dict(x=1, y=0, kind="custom", name="Лёд", description="Скользко",
@@ -79,6 +91,7 @@ def run(browser, width, height):
     assert export(page) == extended
     assert export(page, "#game") == dict(painted, hazards=[dict(x=0, y=0, kind="snare", triggered=False)])
     page.reload(timeout=90000)
+    page.locator("#game").wait_for()
     assert export(page) == extended
     assert not errors, errors
     page.close()
