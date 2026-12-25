@@ -15,7 +15,7 @@
      check(pixel(2.835,.15)==='255,207,72','manual bolt')
      check(pixel(.625,.67)==='181,55,39','active hazard')
      check(pixel(1.625,.67)==='98,98,114','spent hazard')
-     check(pixel(2.73,.465)==='181,55,39','label with hazard')
+     check(pixel(2.83,.45)==='181,55,39','label with hazard')
      check(pixel(2.03,.89)!==pixel(3.03,.89),'label under token')
      check(pixel(3.21,.50)==='69,68,83','zero hp')
    }

@@ -85,9 +85,119 @@ def run(browser, width, height):
     print(f"OK {width}x{height}")
 
 
+def wall_roundtrip(page, data):
+    blank = dict(name="Пустая", width=2, height=2)
+    for payload in (blank, data):
+        page.set_input_files("#file", dict(name="walls.json", mimeType="application/json",
+                            buffer=json.dumps(payload, ensure_ascii=False).encode()))
+        page.wait_for_function("name => map.name === name", arg=payload["name"])
+    assert export(page) == data
+    page.reload(timeout=90000)
+    assert export(page) == data
+    page.click("#storeMap")
+    page.wait_for_function("!!JSON.parse(localStorage.atlasDraft)._atlas?.id && !$('storeMap').disabled")
+    page.click("#projects")
+    page.locator('[data-action="open"]').first.click()
+    page.wait_for_function("!$('library').open")
+    assert export(page) == data
+
+
+def touch_walls(browser):
+    page = browser.new_page(viewport={"width":390,"height":780}, has_touch=True, is_mobile=True)
+    page.goto(URL, timeout=90000)
+    ev = page.evaluate
+    ev("()=>{map=validate({width:12,height:10});past=[];future=[];fit()}")
+    cdp = page.context.new_cdp_session(page)
+    page.tap('#wall')
+    page.tap('#wallBox')
+    rect = page.locator('#board').bounding_box()
+    u = ev('unit')
+    def touch(event, *positions):
+        pts = [dict(x=rect['x']+x*u,y=rect['y']+y*u,id=i) for i,(x,y) in enumerate(positions)]
+        cdp.send("Input.dispatchTouchEvent",dict(type=event,touchPoints=pts))
+    touch('touchStart',(1.5,2.5))
+    touch('touchMove',(7.5,8.5))
+    touch('touchCancel')
+    assert ev("!map.walls.length&&!past.length&&!drag")
+    touch('touchStart',(1.5,2.5))
+    touch('touchMove',(7.5,8.5))
+    touch('touchEnd')
+    assert ev("map.walls.length===4&&past.length===1")
+    page.tap('#wallFree')
+    assert ev("$('wallFree').classList.contains('active')")
+    touch('touchStart',(1.1,5.03))
+    touch('touchMove',(8.9,5.03))
+    touch('touchEnd')
+    assert ev("map.walls.some(w=>w.x1===1&&w.y1===5&&w.x2===9&&w.y2===5)")
+    page.tap('#undo')
+    page.wait_for_function('map.walls.length===4',timeout=3000)
+    print("PASS touch, cancel and undo")
+    page.close()
+
+
+def wall_gestures(browser):
+    for width in (320, 390, 1280):
+        page = browser.new_page(viewport={"width": width, "height": 780})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(URL, timeout=90000)
+        ev, key = page.evaluate, page.keyboard.press
+        ev("()=>{map=validate({width:12,height:10});past=[];future=[];fit()}")
+        def point(x, y):
+            rect = page.locator("#board").bounding_box()
+            unit = ev("unit")
+            return rect["x"] + unit*x, rect["y"] + unit*y
+        def stroke(x, y, x2, y2, cancel=False):
+            page.mouse.move(*point(x,y))
+            page.mouse.down()
+            page.mouse.move(*point(x2,y2), steps=8)
+            if cancel:
+                key("Escape")
+            page.mouse.up()
+        key("w")
+        stroke(1.1,2.02,8.9,2.01)
+        assert ev("map.walls.length===1 && past.length===1")
+        key("Control+z")
+        assert ev("!map.walls.length")
+        key("u")
+        stroke(8.5,7.5,2.5,1.5)
+        assert ev("map.walls.length===4 && past.length===1")
+        key("x")
+        stroke(2.5,1.5,8.5,7.5)
+        assert ev("map.walls.length===0")
+        key("Control+z")
+        key("w")
+        stroke(1,1,1,8,True)
+        page.wait_for_function('map.walls.length===4',timeout=3000)
+        key("F1")
+        assert ev("$('shortcuts').open")
+        key("Escape")
+        key("b")
+        key("]")
+        assert ev("radius===2")
+        key("w")
+        page.keyboard.down("Shift")
+        stroke(.5,.5,11.5,9.5)
+        page.keyboard.up("Shift")
+        assert ev("map.walls.length===8")
+        page.select_option("#mode","thickWalls")
+        key("u")
+        stroke(.5,.5,3.5,3.5)
+        assert ev("map.thickWalls.length===12")
+        page.select_option("#mode","difficultTerrain")
+        stroke(.5,.5,3.5,3.5)
+        assert ev("map.difficultTerrain.length===16")
+        wall_roundtrip(page, export(page))
+        assert not errors, errors
+        print("PASS wall gestures and keys", width)
+        page.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         for viewport in ((1366, 768), (390, 844)):
             run(browser, *viewport)
+        touch_walls(browser)
+        wall_gestures(browser)
         browser.close()

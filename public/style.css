@@ -144,3 +144,34 @@ dialog.properties{scroll-padding-bottom:76px}
 #encounter .trapRules>div button{font-size:20px;padding:4px}
 #encounter .trapRules>div button:hover{background:#53323f;color:#ffb5ac}
 #toast{overflow-wrap:anywhere;max-width:92vw}
+#helpKeys{font-weight:bold;width:35px;height:35px;border:1px solid var(--line);border-radius:50%;margin-top:auto}
+#shortcuts{width:min(440px,94vw);max-height:90vh;overflow:auto}
+.keyHead{display:flex;justify-content:space-between;align-items:center}
+.keyHead h2{margin:0;font-size:19px}
+#shortcuts h3{font-size:14px;color:var(--accent);margin:18px 0 10px}
+#shortcuts p{font-size:13px;color:#bbbdce;line-height:1.5}
+.keyGrid{display:grid;grid-template-columns:auto 1fr;gap:6px 15px;align-items:center;font-size:13px}
+kbd{background:#353444;color:#ede9ff;padding:4px 7px;border-radius:5px;text-align:center;font:600 12px monospace}
+.wallModes{display:flex;gap:3px;padding:3px;border-radius:10px;background:#13141b}
+#wallErase.active{color:#ffb5ab;background:#582e39}
+@media(max-width:760px){
+ #options.wallBar>b,#options.wallBar>i{display:none}
+ #options.wallBar #mode{flex:1 1 118px;min-width:64px}
+ #options.wallBar button{font-size:12px;padding:7px 5px}
+ .wallModes{gap:1px;padding:1px}
+}
+#wallBox{gap:4px}
+#wallBox svg{width:14px;height:14px}
+@media(max-width:360px){#wallBox svg{display:none}}
+
+/* Keep the help title and close button visible while scrolling. */
+#shortcuts{padding:0 20px 18px;scroll-padding-top:58px}
+#shortcuts .keyHead{position:sticky;top:0;background:#20212b;padding:12px 0;border-bottom:1px solid var(--line)}
+#shortcuts .keyHead button{font-size:0;width:32px;height:32px;padding:0}
+#shortcuts .keyHead button::before{content:'×';font:22px/1 Arial,sans-serif}
+#shortcuts .keyGrid{grid-template-columns:max-content minmax(0,1fr);column-gap:11px}
+@media(max-width:430px){#shortcuts{padding:0 12px 14px}#shortcuts kbd{padding:4px 5px}}
+@media(max-height:835px){#tools{gap:3px;padding:8px 0}#tools button{padding:8px}}
+@media(max-height:690px){#tools{gap:1px;padding:4px 0}#tools hr{margin:3px 0}#tools button{padding:7px}}
+
+@media(max-height:610px){#tools hr{display:none}#tools button{padding:6px}}

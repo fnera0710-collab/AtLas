@@ -70,12 +70,21 @@ function projectPreview(canvas,map){
     drawObject(p,o,sw,sh)
     p.restore()
   }
-  const wall=Math.max(1,Math.min(12,px(.14)))
-  for(const {x1,y1,x2,y2} of map.walls){
-    // Keep boundary walls visible even on a 100×100 board.
-    const x=px(Math.min(x1,x2)),y=px(Math.min(y1,y2))
-    if(x1===x2)rect('#171621',Math.min(W-wall,Math.max(0,x-(wall>>1))),y,wall,Math.abs(px(y1)-px(y2)))
-    else rect('#171621',x,Math.min(H-wall,Math.max(0,y-(wall>>1))),Math.abs(px(x1)-px(x2)),wall)
+  // Stroke all edges together so corners and joints have no gaps.
+  if(map.walls.length){
+    p.save()
+    const wall=Math.max(1,Math.min(12,px(.14)))
+    const inset=wall/2
+    p.lineCap='square'
+    p.beginPath()
+    for(const {x1,y1,x2,y2} of map.walls){
+      const X=x=>Math.max(inset,Math.min(W-inset,px(x)+(wall%2)*.5))
+      const Y=y=>Math.max(inset,Math.min(H-inset,px(y)+(wall%2)*.5))
+      p.moveTo(X(x1),Y(y1));p.lineTo(X(x2),Y(y2))
+    }
+    if(u>=9){p.lineWidth=wall+2;p.strokeStyle='#c5b4a7';p.stroke()}
+    p.lineWidth=wall;p.strokeStyle='#211e2c';p.stroke()
+    p.restore()
   }
 
   p.textAlign='center'
@@ -91,7 +100,7 @@ function projectPreview(canvas,map){
     }
   }
   for(const o of map.thickWalls)mark(o,'#111122','■')
-  for(const o of map.difficultTerrain)mark(o,'#795327','×2')
+  for(const o of map.difficultTerrain)mark(o,'#64451c','×2')
   const hazards={custom:'!',fire:'Ог',lava:'Л',acid:'К',poison:'Я',snare:'Кп',spikes:'Ш'}
   const occupiedTokens=new Set((map.mobs||[]).map(o=>o.y*w+o.x))
   const labelled=new Set(map.placeLabels.map(o=>o.y*w+o.x))

@@ -55,7 +55,7 @@ function choose(k,open=true){
  $('items').querySelector('.active')?.classList.remove('active')
  if(k==='object')$('items').querySelector('[data-kind="'+item.kind+'"]')?.classList.add('active')
  document.querySelector('aside').classList.toggle('show',open&&k==='object')
- const bar=$('options');bar.scrollLeft=0;bar.innerHTML='<b>'+names[k]+'</b><i></i>'
+ const bar=$('options');bar.classList.remove('wallBar');bar.scrollLeft=0;bar.innerHTML='<b>'+names[k]+'</b><i></i>'
  const add=html=>bar.insertAdjacentHTML('beforeend',html)
  if(['brush','fill'].includes(k)){
  for(let c of palette)add('<button title="'+c+'" class="dot '+(color===c?'chosen':'')+'" style="background:'+c+'"></button>')
@@ -75,6 +75,16 @@ function choose(k,open=true){
  let dict=k==='wall'?{walls:'Стена по грани',thickWalls:'Непроходимая клетка',difficultTerrain:'Сложный рельеф'}:{fire:'Огонь',lava:'Лава',acid:'Кислота',poison:'Яд',snare:'Капкан',spikes:'Шипы'}
  add('<select id="mode">'+Object.entries(dict).map(([a,b])=>'<option value="'+a+'">'+b+'</option>').join('')+'</select>')
  $('mode').value=k==='wall'?layer:hazard;$('mode').onchange=e=>k==='wall'?layer=e.target.value:hazard=e.target.value
+ bar.classList.toggle('wallBar',k==='wall')
+ if(k==='wall'){
+   if(innerWidth<=480){
+     for(const [i,label] of ['Грани','Блоки','Рельеф'].entries()){
+       const opt=$('mode').options[i];opt.title=opt.text;opt.text=label
+     }
+   }
+   wallPen.controls(add)
+   $('mode').onchange=e=>{layer=e.target.value;e.target.blur();draw()}
+ }
  if(k==='hazard')encounters.bar(false,add)
  if(k==='hazard')add('<label><input type="checkbox" id="triggered"> Сработала</label><span>Свойства (V) · описание и триггеры</span>')
  }else add(({ruler:'Протяните между клетками',select:'Нажмите на объект для изменения',pan:'Перетаскивайте карту',drop:'Выберите цвет на карте',note:'Выберите клетку',eraser:'Удаляет верхний элемент клетки'})[k])
@@ -157,10 +167,27 @@ function draw(){
  for(let x=1;x<w;x++){ctx.moveTo(x*u,0);ctx.lineTo(x*u,H)}
  for(let y=1;y<h;y++){ctx.moveTo(0,y*u);ctx.lineTo(W,y*u)}ctx.stroke()}
  for(const o of displayObjects())sprite(o)
- for(let {x1,y1,x2,y2} of map.walls){ctx.beginPath();ctx.moveTo(x1*u,y1*u);ctx.lineTo(x2*u,y2*u);ctx.lineWidth=Math.max(2,u*.14);ctx.strokeStyle='#211e2c';ctx.stroke()}
+ if(map.walls.length){
+   ctx.save();ctx.beginPath();ctx.lineCap='square'
+   for(const {x1,y1,x2,y2} of map.walls){ctx.moveTo(x1*u,y1*u);ctx.lineTo(x2*u,y2*u)}
+   ctx.lineWidth=Math.max(2,u*.14)
+   if(u>=9){ctx.lineWidth+=2;ctx.strokeStyle='#c5b4a7';ctx.stroke();ctx.lineWidth-=2}
+   ctx.strokeStyle='#211e2c';ctx.stroke();ctx.restore()
+ }
  function tag(x,y,t,bg){ctx.font='bold '+Math.min(16,u*.48)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';let a=Math.min(W/2,ctx.measureText(t).width/2+3),X=Math.min(W-a,Math.max(a,u*(x+.5))),Y=u*(y+.5);ctx.fillStyle=bg;ctx.fillRect(X-a,Y-u*.32,a*2,u*.64);ctx.fillStyle='white';ctx.fillText(t,X,Y,Math.max(1,W-6))}
- for(let {x,y} of map.thickWalls)tag(x,y,'■','#111122')
- for(let {x,y} of map.difficultTerrain)tag(x,y,'×2','#64451c')
+ // Keep relief markers inside the cell at every zoom, matching the thumbnail.
+ function terrain(list,text,bg){
+   const side=Math.min(52,u*.78)
+   ctx.font='bold '+Math.max(1,Math.floor(side*.55))+'px sans-serif'
+   ctx.textAlign='center';ctx.textBaseline='middle'
+   for(const {x,y} of list){
+     const X=(x+.5)*u,Y=(y+.5)*u
+     ctx.fillStyle=bg;ctx.fillRect(X-side/2,Y-side/2,side,side)
+     if(side>=11){ctx.fillStyle='white';ctx.fillText(text,X,Y,side-2)}
+   }
+ }
+ terrain(map.thickWalls,'■','#111122')
+ terrain(map.difficultTerrain,'×2','#64451c')
  const occupiedTokens=new Set((map.mobs||[]).map(o=>o.y*w+o.x))
  const labelled=new Set(map.placeLabels.map(o=>o.y*w+o.x))
  for(let {x,y,kind,triggered} of map.hazards){
@@ -177,6 +204,7 @@ function draw(){
  for(let {x,y,name} of map.placeLabels)if(!occupiedTokens.has(y*w+x))tag(x,y,name,'#181724dd')
  for(let key in map.cellNotes){let [x,y]=key.split(',');ctx.fillStyle='#ffcb57';ctx.fillRect(x*u,y*u,u*.25,u*.25)}
  encounters.paint(ctx,map,u)
+ if(hover&&tool==='wall'){wallPen.preview(ctx,u,hover,drag?.stroke);return}
  if(hover){
  let {x,y}=hover
  if(tool==='object'){ctx.globalAlpha=.65;sprite({x,y,kind:item.kind,rotation,variant});ctx.globalAlpha=1}
@@ -241,46 +269,39 @@ function cellAction({x,y,a,b},objectOnly=false){
  if(tool==='fill')fill(x,y)
  if(tool==='object'){map.objects.push({kind:item.kind,x,y,rotation,variant});stabilizeIds(map.objects)}
  if(tool==='hazard'){map.hazards=map.hazards.filter(o=>!here(o));map.hazards.push({...encounters.trap(),x,y,kind:hazard,triggered:$('triggered').checked})}
- if(tool==='wall'&&layer!=='walls'){let i=map[layer].findIndex(here);if(i<0)map[layer].push({x,y});else map[layer].splice(i,1)}
- if(tool==='wall'&&layer==='walls'||tool==='eraser'){
- const vertical=Math.abs(a-Math.round(a))<Math.abs(b-Math.round(b))
- const X=vertical?Math.round(a):x,Y=vertical?y:Math.round(b)
- const edge={x1:X,y1:Y,x2:X+Number(!vertical),y2:Y+Number(vertical)}
- let i=map.walls.findIndex(w=>Math.min(w.x1,w.x2)<=X&&Math.max(w.x1,w.x2)>=edge.x2&&Math.min(w.y1,w.y2)<=Y&&Math.max(w.y1,w.y2)>=edge.y2)
- if(i>=0&&(tool==='wall'||Math.min(Math.abs(a-Math.round(a)),Math.abs(b-Math.round(b)))<=.2)){
- let w=map.walls.splice(i,1)[0],x1=Math.min(w.x1,w.x2),y1=Math.min(w.y1,w.y2),x2=Math.max(w.x1,w.x2),y2=Math.max(w.y1,w.y2)
- if(x1!==X||y1!==Y)map.walls.push({x1,y1,x2:X,y2:Y})
- if(x2!==edge.x2||y2!==edge.y2)map.walls.push({x1:edge.x2,y1:edge.y2,x2,y2})
- return
- }
- if(tool==='wall'){map.walls.push(edge);return}
+ if(tool==='wall')return wallPen.commit(wallPen.begin({x,y,a,b},false))
+ if(tool==='eraser'){
+ if(wallPen.eraseEdge({x,y,a,b}))return
  if(map.cellNotes[key]){delete map.cellNotes[key];return}
  for(let k of ['placeLabels','hazards','difficultTerrain','thickWalls']){let j=map[k].length-1;while(j>=0&&!here(map[k][j]))j--;if(j>=0){map[k].splice(j,1);return}}
  if(index>=0){map.objects.splice(index,1);stabilizeIds(map.objects)}else delete map.cells[key]
  }
  })
 }
+board.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false})
 board.onpointerdown=e=>{
  if(drag||e.button!==0)return
  let p=point(e);hover=null
- if(!['brush','pan','ruler'].includes(tool)){draw();return cellAction(p)}
+ if(!['wall','brush','pan','ruler'].includes(tool)){draw();return cellAction(p)}
  try{board.setPointerCapture(e.pointerId)}
  catch{hint('Не удалось начать жест. Нажмите на карту ещё раз.');return}
  drag={id:e.pointerId,start:p,last:p,left:e.clientX-dx,top:e.clientY-dy,
    dx,dy,old:tool==='brush'?JSON.stringify(map):null,mode:tool}
+ if(tool==='wall')drag.stroke=wallPen.begin(p,e.shiftKey)
  if(tool==='brush')paint(p.x,p.y)
  hover=p;draw()
 }
 board.onpointermove=e=>{
  if(drag&&drag.id!==e.pointerId)return
  const p=point(e);$('pos').textContent='X '+p.x+'   Y '+p.y
+ if(drag?.stroke){wallPen.update(drag.stroke,p);hover=p;draw();return}
  if(drag?.mode==='pan'){dx=e.clientX-drag.left;dy=e.clientY-drag.top;place();return}
  if(drag?.mode==='brush'){
  let {x,y}=drag.last,n=Math.max(Math.abs(x-p.x),Math.abs(y-p.y))
  for(let i=1;i<=n;i++)paint(Math.round(x+(p.x-x)*i/n),Math.round(y+(p.y-y)*i/n))
  drag.last=p
  }
- if(hover?.x===p.x&&hover?.y===p.y)return
+ if(tool!=='wall'&&hover?.x===p.x&&hover?.y===p.y)return
  hover=p;draw()
  const here=o=>o.x===p.x&&o.y===p.y
  board.title=[map.mobs?.find(here),map.hazards.find(here)].filter(Boolean).map(encounters.summary).join('\n')
@@ -291,6 +312,10 @@ function finishGesture(commit){
  if(!drag)return
  const d=drag;drag=null;hover=null
  if(board.hasPointerCapture(d.id))board.releasePointerCapture(d.id)
+ if(d.stroke){
+   $('pos').textContent=''
+   if(commit)return change(()=>wallPen.commit(d.stroke))
+ }
  if(d.mode==='brush'){
    const next=map;map=JSON.parse(d.old)
    if(commit)return change(()=>map=next)
@@ -372,18 +397,65 @@ $('fit').onclick=$('full').onclick=fit
 function scale(n){if(drag)return;hover=null;zoom=Math.max(.5,Math.min(8,zoom*n));draw()}
 $('minus').onclick=()=>scale(.8);$('plus').onclick=()=>scale(1.25)
 stage.onwheel=e=>{e.preventDefault();if(e.deltaY)scale(e.deltaY>0?.8:1.25)}
+const shortcuts={B:'brush',G:'fill',E:'eraser',I:'drop',H:'pan',V:'select',O:'object',M:'mob',D:'hazard',T:'note',L:'ruler'}
+for(const [letter,id] of Object.entries({...shortcuts,W:'wall'})){
+ $(id).title+=' ('+letter+')'
+ if(id!=='wall')$('keyList').insertAdjacentHTML('beforeend','<kbd>'+letter+'</kbd><span>'+names[id]+'</span>')
+}
+$('keyList').insertAdjacentHTML('beforeend','<kbd>R</kbd>Повернуть объект<kbd>[ / ]</kbd>Размер кисти')
+const helpButton=document.createElement('button')
+helpButton.id='helpKeys';helpButton.title='Горячие клавиши (F1)';helpButton.textContent='?'
+helpButton.setAttribute('aria-label',helpButton.title)
+helpButton.onclick=()=>{$('shortcuts').showModal();$('shortcuts').scrollTop=0}
+$('tools').append(helpButton)
 document.onkeydown=e=>{
- if(document.querySelector('dialog[open]'))return
- if(drag){
-   if(e.code==='Escape')finishGesture(false)
-   if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY','KeyS'].includes(e.code))e.preventDefault()
+ if(e.defaultPrevented||e.isComposing||e.altKey)return
+ const k=e.code
+ const help=!e.ctrlKey&&!e.metaKey&&(k==='F1'||e.key==='?'||k==='Slash')
+ if($('shortcuts').open&&help){
+   e.preventDefault()
+   if(!e.repeat)$('shortcuts').close()
    return
  }
- if(e.target.matches?.('input,textarea,select'))return
- let k=e.code
- if(e.ctrlKey||e.metaKey){if(['KeyZ','KeyY','KeyS'].includes(k)){e.preventDefault();$(k==='KeyS'?'download':k==='KeyY'||e.shiftKey?'redo':'undo').click()}return}
- if(k==='KeyR'&&tool==='object')$('rotate').click()
- let t=({KeyB:'brush',KeyG:'fill',KeyE:'eraser',KeyI:'drop',KeyH:'pan',KeyV:'select',Escape:'brush'})[k];if(t)choose(t)
+ if(document.querySelector('dialog[open]'))return
+ if(drag){
+   if(k==='Escape')finishGesture(false)
+   if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY','KeyS'].includes(k))e.preventDefault()
+   return
+ }
+ if(e.target.isContentEditable||e.target.matches?.('textarea,input:not([type=range]):not([type=checkbox]):not([type=color])'))return
+ if(e.ctrlKey||e.metaKey){
+   if(['KeyZ','KeyY','KeyS'].includes(k)){
+     e.preventDefault()
+     if(!e.repeat||k!=='KeyS')$(k==='KeyS'?(e.shiftKey?'storeMap':'download'):k==='KeyY'||e.shiftKey?'redo':'undo').click()
+   }
+   return
+ }
+ if(help){e.preventDefault();if(!e.repeat)helpButton.click();return}
+ // Keep native type-ahead while a drop-down has focus.
+ if(e.target.matches?.('select'))return
+ if(k==='BracketLeft'||k==='BracketRight'){
+   if(tool==='brush'){
+     e.preventDefault()
+     radius=Math.min(9,Math.max(1,radius+(k==='BracketRight'?1:-1)))
+     $('radius').value=$('value').textContent=radius
+     draw()
+   }
+   return
+ }
+ if(['Equal','NumpadAdd','Minus','NumpadSubtract'].includes(k)){ $(k==='Equal'||k==='NumpadAdd'?'plus':'minus').click();return }
+ if(e.repeat)return
+ if(k==='KeyF')$('grid').click()
+ if(k==='Digit0'||k==='Numpad0')fit()
+ if(k==='KeyR'&&tool==='object'){
+   const p=hover
+   $('rotate').click()
+   if(p){hover=p;draw()}
+ }
+ if(k==='KeyW'||k==='KeyU'){choose('wall');if($('wallErase').classList.contains('active'))$('wallErase').click();$(k==='KeyW'?'wallFree':'wallBox').click()}
+ if(k==='KeyX'&&tool==='wall')$('wallErase').click()
+ if(k==='Escape')choose('brush')
+ if(/^Key[A-Z]$/.test(k)&&shortcuts[k[3]])choose(shortcuts[k[3]])
 }
 if(typeof pixels==='object' && typeof drawObject==='function' &&
    typeof inventoryEditor==='function' && getComputedStyle(document.querySelector('main')).display==='flex'){
